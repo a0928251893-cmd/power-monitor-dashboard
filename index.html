@@ -37,7 +37,7 @@ main{padding:20px 0 42px}.status{display:flex;align-items:center;gap:9px;color:v
   <div class="actions"><button class="primary" id="refreshBtn">↻ 立即更新</button><button class="ghost" id="fileBtn">選擇 Excel</button><input id="fileInput" type="file" accept=".xlsx,.xls" hidden></div></div>
 </div></header>
 <main class="wrap">
-  <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">正在讀取 data.xlsx…</span><span class="pill">原始資料間隔：3 分鐘</span><span class="pill">模擬更新：每 3 秒</span><span id="msg"></span></div>
+  <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">正在讀取 data.xlsx…</span><span class="pill">原始資料間隔：3 分鐘</span><span class="pill">模擬更新：每 1 秒</span><span id="msg"></span></div>
   <section class="cards">
     <div class="card metric"><div class="label">總實功率 Total P</div><div class="value" id="mP">—</div><div class="unit">W</div></div>
     <div class="card metric"><div class="label">總視在功率 Total AP</div><div class="value" id="mAP">—</div><div class="unit">VA</div></div>
@@ -57,7 +57,7 @@ main{padding:20px 0 42px}.status{display:flex;align-items:center;gap:9px;color:v
 
   <h2 class="section-title">最新資料明細 <span class="pill" id="rowCount">0 筆</span></h2>
   <div class="panel tablewrap"><table><thead><tr><th>項目</th><th>最新數值</th><th>單位</th></tr></thead><tbody id="detailBody"><tr><td colspan="3">等待資料</td></tr></tbody></table></div>
-  <div class="footer">資料來源：同一 GitHub 儲存庫中的 <b>data.xlsx</b>。載入 Excel 後，系統會以最新一筆資料為基準，每 3 秒產生一筆小幅波動的「模擬數據」，並更新數值與趨勢圖。這些變化不是實際儀表量測值。若更新 Excel，請以相同檔名 data.xlsx 上傳並提交至 main 分支。<br>注意：原始檔未提供實際電壓（V）與實際電流（A）欄位；V_THD 與 I_THD 是諧波失真百分比，並非電壓／電流實際值。</div>
+  <div class="footer">資料來源：同一 GitHub 儲存庫中的 <b>data.xlsx</b>。載入 Excel 後，系統會以最新一筆資料為基準，每 1 秒產生一筆小幅波動的「模擬數據」，並更新數值與趨勢圖。這些變化不是實際儀表量測值。若更新 Excel，請以相同檔名 data.xlsx 上傳並提交至 main 分支。<br>注意：原始檔未提供實際電壓（V）與實際電流（A）欄位；V_THD 與 I_THD 是諧波失真百分比，並非電壓／電流實際值。</div>
 </main>
 <script>
 const columns = ["Time","Total AP (VA)","Total P (W)","Total Q (Var)","Total pf","AP_A (VA)","P_A (W)","Q_A (Var)","pf_A","V_THD_A (%)","I_THD_A (%)","AP_B (VA)","P_B (W)","Q_B (Var)","pf_B","V_THD_B (%)","I_THD_B (%)","I_THD_N (%)"];
@@ -127,8 +127,8 @@ function startSimulation(){
   if(rows.length>125)rows.shift();
   draw();
   $("statusDot").classList.add("ok");
-  $("statusText").textContent=`模擬運作中｜目前顯示 ${rows.length} 筆｜每 3 秒更新（非實際量測）`;
- },3000);
+  $("statusText").textContent=`模擬運作中｜目前顯示 ${rows.length} 筆｜每 1 秒更新（非實際量測）`;
+ },1000);
 }
 async function loadWorkbook(file=null){
  try{
