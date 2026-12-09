@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工廠電力監控系統</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+:root{--bg:#f3f6fb;--card:#fff;--ink:#172033;--muted:#64748b;--line:#e5eaf2;--blue:#2563eb;--green:#0f9d76;--orange:#e58b28;--purple:#8156d9}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:linear-gradient(120deg,#123c72,#1766a8);color:#fff;padding:26px 18px 30px}
+.wrap{max-width:1180px;margin:auto;padding:0 16px}
+.eyebrow{font-size:12px;letter-spacing:1.5px;opacity:.8}.headrow{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font-size:clamp(24px,4vw,34px);margin:7px 0}.sub{opacity:.85;font-size:14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+button,.filebtn{border:0;border-radius:10px;padding:11px 15px;font-weight:650;cursor:pointer;font-size:14px}
+button.primary{background:#fff;color:#174b80}button.ghost{background:#ffffff20;color:#fff;border:1px solid #ffffff55}
+main{padding:20px 0 42px}.status{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:13px;margin:0 0 16px;flex-wrap:wrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#f59e0b}.dot.ok{background:#10b981}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.card,.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 3px 14px #20304a08}
+.metric{padding:16px}.metric .label{color:var(--muted);font-size:13px}.metric .value{font-size:clamp(21px,3vw,29px);font-weight:750;margin:8px 0 3px;overflow-wrap:anywhere}.metric .unit{font-size:12px;color:var(--muted)}
+.section-title{font-size:19px;margin:25px 0 12px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.panel{padding:16px;min-width:0}.panel h3{font-size:16px;margin:0 0 4px}.hint{color:var(--muted);font-size:12px;margin-bottom:12px}
+.chartbox{height:260px;position:relative}
+.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}th,td{padding:11px 12px;border-bottom:1px solid var(--line);text-align:right}th{background:#f8fafc;color:#475569;font-weight:650}th:first-child,td:first-child{text-align:left}
+.footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:18px}
+#msg{color:#b45309}.pill{background:#eef5ff;color:#245b9b;border-radius:99px;padding:5px 9px;font-size:12px}
+@media(max-width:760px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}.chartbox{height:230px}.headrow{align-items:flex-start}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="eyebrow">FACTORY POWER MONITORING</div>
+  <div class="headrow"><div><h1>工廠電力監控系統</h1><div class="sub">電力、功率因數與電能品質趨勢分析</div></div>
+  <div class="actions"><button class="primary" id="refreshBtn">↻ 立即更新</button><button class="ghost" id="fileBtn">選擇 Excel</button><input id="fileInput" type="file" accept=".xlsx,.xls" hidden></div></div>
+</div></header>
+<main class="wrap">
+  <div class="status"><span class="dot" id="statusDot"></span><span id="statusText">正在讀取 data.xlsx…</span><span class="pill">資料間隔：3 分鐘</span><span id="msg"></span></div>
+  <section class="cards">
+    <div class="card metric"><div class="label">總實功率 Total P</div><div class="value" id="mP">—</div><div class="unit">W</div></div>
+    <div class="card metric"><div class="label">總視在功率 Total AP</div><div class="value" id="mAP">—</div><div class="unit">VA</div></div>
+    <div class="card metric"><div class="label">總虛功率 Total Q</div><div class="value" id="mQ">—</div><div class="unit">Var</div></div>
+    <div class="card metric"><div class="label">總功率因數 Total pf</div><div class="value" id="mPF">—</div><div class="unit">無單位</div></div>
+  </section>
+
+  <h2 class="section-title">電力趨勢</h2>
+  <section class="grid">
+    <div class="panel"><h3>總功率趨勢</h3><div class="hint">Total AP（VA）、Total P（W）、Total Q（Var）</div><div class="chartbox"><canvas id="powerChart"></canvas></div></div>
+    <div class="panel"><h3>A / B 通道實功率</h3><div class="hint">P_A（W）與 P_B（W）</div><div class="chartbox"><canvas id="channelChart"></canvas></div></div>
+    <div class="panel"><h3>功率因數</h3><div class="hint">Total pf、pf_A、pf_B</div><div class="chartbox"><canvas id="pfChart"></canvas></div></div>
+    <div class="panel"><h3>電壓總諧波失真率</h3><div class="hint">V_THD_A（%）與 V_THD_B（%）</div><div class="chartbox"><canvas id="vthdChart"></canvas></div></div>
+    <div class="panel"><h3>電流總諧波失真率</h3><div class="hint">I_THD_A（%）、I_THD_B（%）、I_THD_N（%）</div><div class="chartbox"><canvas id="ithdChart"></canvas></div></div>
+    <div class="panel"><h3>A / B 通道無功功率</h3><div class="hint">Q_A（Var）與 Q_B（Var）</div><div class="chartbox"><canvas id="qChart"></canvas></div></div>
+  </section>
+
+  <h2 class="section-title">最新資料明細 <span class="pill" id="rowCount">0 筆</span></h2>
+  <div class="panel tablewrap"><table><thead><tr><th>項目</th><th>最新數值</th><th>單位</th></tr></thead><tbody id="detailBody"><tr><td colspan="3">等待資料</td></tr></tbody></table></div>
+  <div class="footer">資料來源：同一 GitHub 儲存庫中的 <b>data.xlsx</b>。網頁每 60 秒重新讀取一次；若更新 Excel，請以相同檔名 data.xlsx 上傳並提交至 main 分支。<br>注意：原始檔未提供實際電壓（V）與實際電流（A）欄位；V_THD 與 I_THD 是諧波失真百分比，並非電壓／電流實際值。</div>
+</main>
+<script>
+const columns = ["Time","Total AP (VA)","Total P (W)","Total Q (Var)","Total pf","AP_A (VA)","P_A (W)","Q_A (Var)","pf_A","V_THD_A (%)","I_THD_A (%)","AP_B (VA)","P_B (W)","Q_B (Var)","pf_B","V_THD_B (%)","I_THD_B (%)","I_THD_N (%)"];
+const meta = {
+ "Total AP (VA)":["總視在功率","VA"],"Total P (W)":["總實功率","W"],"Total Q (Var)":["總虛功率","Var"],"Total pf":["總功率因數",""],
+ "AP_A (VA)":["A 通道視在功率","VA"],"P_A (W)":["A 通道實功率","W"],"Q_A (Var)":["A 通道虛功率","Var"],"pf_A":["A 通道功率因數",""],
+ "V_THD_A (%)":["A 通道電壓總諧波失真率","%"],"I_THD_A (%)":["A 通道電流總諧波失真率","%"],
+ "AP_B (VA)":["B 通道視在功率","VA"],"P_B (W)":["B 通道實功率","W"],"Q_B (Var)":["B 通道虛功率","Var"],"pf_B":["B 通道功率因數",""],
+ "V_THD_B (%)":["B 通道電壓總諧波失真率","%"],"I_THD_B (%)":["B 通道電流總諧波失真率","%"],"I_THD_N (%)":["N 通道電流總諧波失真率","%"]
+};
+let rows=[], charts={};
+const $=id=>document.getElementById(id);
+function fmt(v){return Number.isFinite(Number(v))?Number(v).toLocaleString("zh-TW",{maximumFractionDigits:3}):"—"}
+function timeText(v){
+ if(v instanceof Date && !isNaN(v)) return v.toLocaleString("zh-TW",{hour12:false});
+ if(typeof v==="number"){const d=XLSX.SSF.parse_date_code(v);if(d)return `${d.y}/${String(d.m).padStart(2,"0")}/${String(d.d).padStart(2,"0")} ${String(d.H).padStart(2,"0")}:${String(d.M).padStart(2,"0")}:${String(Math.floor(d.S)).padStart(2,"0")}`}
+ return String(v??"");
+}
+function makeChart(id, keys, labels, colors){
+ const ctx=$(id).getContext("2d");
+ return new Chart(ctx,{type:"line",data:{labels:[],datasets:keys.map((k,i)=>({label:labels[i],data:[],borderColor:colors[i],backgroundColor:colors[i],borderWidth:2,pointRadius:0,tension:.25}))},
+ options:{responsive:true,maintainAspectRatio:false,interaction:{mode:"index",intersect:false},plugins:{legend:{position:"bottom",labels:{usePointStyle:true,boxWidth:7,font:{size:11}}}},scales:{x:{ticks:{maxTicksLimit:6,maxRotation:0},grid:{display:false}},y:{beginAtZero:false,ticks:{maxTicksLimit:5}}}}});
+}
+function initCharts(){
+ charts.power=makeChart("powerChart",["Total AP (VA)","Total P (W)","Total Q (Var)"],["總視在功率 VA","總實功率 W","總虛功率 Var"],["#2563eb","#0f9d76","#e58b28"]);
+ charts.channel=makeChart("channelChart",["P_A (W)","P_B (W)"],["A 通道 W","B 通道 W"],["#2563eb","#e58b28"]);
+ charts.pf=makeChart("pfChart",["Total pf","pf_A","pf_B"],["總功率因數","A 通道","B 通道"],["#2563eb","#0f9d76","#8156d9"]);
+ charts.vthd=makeChart("vthdChart",["V_THD_A (%)","V_THD_B (%)"],["A 通道 %","B 通道 %"],["#2563eb","#e58b28"]);
+ charts.ithd=makeChart("ithdChart",["I_THD_A (%)","I_THD_B (%)","I_THD_N (%)"],["A 通道 %","B 通道 %","N 通道 %"],["#2563eb","#e58b28","#0f9d76"]);
+ charts.q=makeChart("qChart",["Q_A (Var)","Q_B (Var)"],["A 通道 Var","B 通道 Var"],["#2563eb","#e58b28"]);
+}
+function draw(){
+ if(!rows.length)return;
+ const last=rows[rows.length-1], labels=rows.map(r=>timeText(r.Time));
+ $("mP").textContent=fmt(last["Total P (W)"]);$("mAP").textContent=fmt(last["Total AP (VA)"]);$("mQ").textContent=fmt(last["Total Q (Var)"]);$("mPF").textContent=fmt(last["Total pf"]);
+ const groups={power:["Total AP (VA)","Total P (W)","Total Q (Var)"],channel:["P_A (W)","P_B (W)"],pf:["Total pf","pf_A","pf_B"],vthd:["V_THD_A (%)","V_THD_B (%)"],ithd:["I_THD_A (%)","I_THD_B (%)","I_THD_N (%)"],q:["Q_A (Var)","Q_B (Var)"]};
+ Object.entries(groups).forEach(([name,keys])=>{const c=charts[name];c.data.labels=labels;c.data.datasets.forEach((ds,i)=>ds.data=rows.map(r=>r[keys[i]]));c.update("none")});
+ $("rowCount").textContent=`${rows.length} 筆`;
+ $("detailBody").innerHTML=Object.entries(meta).map(([k,v])=>`<tr><td>${v[0]} <small>(${k})</small></td><td>${fmt(last[k])}</td><td>${v[1]||"—"}</td></tr>`).join("");
+}
+async function loadWorkbook(file=null){
+ try{
+  $("msg").textContent="";
+  let data;
+  if(file){data=await file.arrayBuffer();}
+  else{
+   const response=await fetch("data.xlsx?cache="+Date.now(),{cache:"no-store"});
+   if(!response.ok)throw new Error("找不到 data.xlsx（請確認 Excel 已上傳到儲存庫根目錄）");
+   data=await response.arrayBuffer();
+  }
+  const book=XLSX.read(data,{type:"array",cellDates:true});
+  const sheet=book.Sheets[book.SheetNames[0]];
+  const json=XLSX.utils.sheet_to_json(sheet,{defval:null,raw:true});
+  rows=json.map(r=>{const o={};columns.forEach(k=>o[k]=r[k]??null);return o;}).filter(r=>r.Time!==null);
+  rows.sort((a,b)=>new Date(a.Time)-new Date(b.Time));
+  if(!rows.length)throw new Error("工作表中沒有可讀取的資料列");
+  if(!charts.power)initCharts();
+  draw();$("statusDot").classList.add("ok");
+  $("statusText").textContent=`已載入 ${rows.length} 筆資料｜最新紀錄：${timeText(rows[rows.length-1].Time)}`;
+ }catch(e){$("statusDot").classList.remove("ok");$("statusText").textContent="資料讀取失敗";$("msg").textContent=e.message;console.error(e)}
+}
+$("refreshBtn").addEventListener("click",()=>loadWorkbook());
+$("fileBtn").addEventListener("click",()=>$("fileInput").click());
+$("fileInput").addEventListener("change",e=>{if(e.target.files[0])loadWorkbook(e.target.files[0])});
+loadWorkbook();
+setInterval(()=>loadWorkbook(),60000);
+</script>
+</body></html>
