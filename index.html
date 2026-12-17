@@ -22,16 +22,29 @@ function draw(){
  const limit=$("limit").value;
  if(limit!=="all")filtered=filtered.slice(-Number(limit));
  $("rangeHint").textContent=filtered.length?`目前顯示 ${filtered.length} 筆；時間範圍以資料最後一筆時間為基準`:"此時間範圍內沒有資料，請切換範圍";
- if(chart)chart.destroy();
  const minText=$("yMin").value.trim(),maxText=$("yMax").value.trim();
  const yMin=minText===""?undefined:Number(minText),yMax=maxText===""?undefined:Number(maxText);
  const validBounds=(yMin===undefined||Number.isFinite(yMin))&&(yMax===undefined||Number.isFinite(yMax))&&(yMin===undefined||yMax===undefined||yMin<yMax);
  if(!validBounds){$("rangeHint").textContent="數值範圍設定錯誤：最小值必須小於最大值";return;}
- chart=new Chart($("trend"),{type:"line",data:{labels:filtered.map(r=>r["紀錄時間"]),datasets:[{label:k,data:filtered.map(r=>Number(r[k])),borderColor:"#2563eb",backgroundColor:"rgba(37,99,235,.12)",fill:true,tension:.25,pointRadius:2}]},options:{responsive:true,maintainAspectRatio:false,interaction:{intersect:false,mode:"index"},scales:{x:{ticks:{maxTicksLimit:8}},y:{beginAtZero:false,min:yMin,max:yMax}}}});
+ const labels=filtered.map(r=>{
+   const d=new Date(r["紀錄時間"]);
+   return Number.isFinite(d.getTime())?d.toLocaleTimeString("zh-TW",{hour12:false}):String(r["紀錄時間"]);
+ });
+ const values=filtered.map(r=>Number(r[k]));
+ if(chart){
+   chart.data.labels=labels;
+   chart.data.datasets[0].label=k;
+   chart.data.datasets[0].data=values;
+   chart.options.scales.y.min=yMin;
+   chart.options.scales.y.max=yMax;
+   chart.update({duration:650});
+ }else{
+   chart=new Chart($("trend"),{type:"line",data:{labels,datasets:[{label:k,data:values,borderColor:"#2563eb",backgroundColor:"rgba(37,99,235,.12)",fill:true,tension:.25,pointRadius:0,borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:650},interaction:{intersect:false,mode:"index"},scales:{x:{ticks:{maxTicksLimit:8}},y:{beginAtZero:false,min:yMin,max:yMax}}}});
+ }
 }
 function makeSimulatedRow(){
  const prev=rows[rows.length-1]||{};
- const next={"紀錄時間":new Date().toLocaleString("zh-TW",{hour12:false})};
+ const next={"紀錄時間":new Date().toISOString()};
  const keys=groups.flatMap(g=>g.keys);
  keys.forEach(k=>{
    const base=Number(prev[k]);
