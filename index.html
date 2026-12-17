@@ -37,11 +37,13 @@ function draw(){
    chart.data.datasets[0].data=values;
    chart.options.scales.y.min=yMin;
    chart.options.scales.y.max=yMax;
-   chart.update({duration:650});
+   chart.update({duration:900});
  }else{
-   chart=new Chart($("trend"),{type:"line",data:{labels,datasets:[{label:k,data:values,borderColor:"#2563eb",backgroundColor:"rgba(37,99,235,.12)",fill:true,tension:.25,pointRadius:0,borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:650},interaction:{intersect:false,mode:"index"},scales:{x:{ticks:{maxTicksLimit:8}},y:{beginAtZero:false,min:yMin,max:yMax}}}});
+   chart=new Chart($("trend"),{type:"line",data:{labels,datasets:[{label:k,data:values,borderColor:"#2563eb",backgroundColor:"rgba(37,99,235,.12)",fill:true,tension:.38,cubicInterpolationMode:"monotone",pointRadius:0,borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,animation:{duration:900,easing:"easeOutQuart"},interaction:{intersect:false,mode:"index"},scales:{x:{ticks:{maxTicksLimit:8}},y:{beginAtZero:false,min:yMin,max:yMax}}}});
  }
 }
+// Smooth simulation: each reading follows a slowly drifting target instead of jumping randomly.
+const simulationState={};
 function makeSimulatedRow(){
  const prev=rows[rows.length-1]||{};
  const next={"紀錄時間":new Date().toISOString()};
@@ -49,10 +51,19 @@ function makeSimulatedRow(){
  keys.forEach(k=>{
    const base=Number(prev[k]);
    if(!Number.isFinite(base)){next[k]=0;return;}
-   // Small bounded fluctuation around the latest reading for a realistic demo trend.
-   const magnitude=Math.max(Math.abs(base)*0.012, k.toLowerCase().includes("pf")?0.001:0.02);
-   let value=base+(Math.random()*2-1)*magnitude;
-   if(k.toLowerCase().includes("pf")) value=Math.min(1,Math.max(0,value));
+   const isPF=k.toLowerCase().includes("pf");
+   const scale=Math.max(Math.abs(base),isPF?0.05:1);
+   if(!simulationState[k]) simulationState[k]={value:base,target:base};
+   const st=simulationState[k];
+   if(Math.random()<0.12){
+     const drift=(Math.random()*2-1)*scale*(isPF?0.00035:0.0018);
+     st.target+=drift;
+   }
+   st.value+=(st.target-st.value)*(isPF?0.10:0.075);
+   const noise=(Math.random()*2-1)*scale*(isPF?0.000025:0.00012);
+   let value=st.value+noise;
+   if(isPF)value=Math.min(1,Math.max(0,value));
+   st.value=value;
    next[k]=Number(value.toFixed(3));
  });
  return next;
